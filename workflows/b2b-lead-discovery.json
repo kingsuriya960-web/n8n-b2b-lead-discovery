@@ -1,0 +1,190 @@
+{
+  "name": "B2B Autonomous Lead Discovery & Verification Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "301",
+      "name": "Schedule Cron Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.apollo.io/v1/mixed_people/search",
+        "method": "POST",
+        "bodyParameters": {
+          "q_organization_domains": "tech,saas,ai",
+          "person_titles": [
+            "VP Sales",
+            "Head of Growth",
+            "CTO"
+          ]
+        }
+      },
+      "id": "302",
+      "name": "Apollo.io Prospect Finder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.hunter.io/v2/email-verifier",
+        "method": "GET"
+      },
+      "id": "303",
+      "name": "Hunter.io Email Verifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.data.result }}",
+              "operation": "equal",
+              "value2": "deliverable"
+            }
+          ]
+        }
+      },
+      "id": "304",
+      "name": "Filter Deliverable Emails",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        860,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "prompt": "Research prospect {{ $json.data.email }} at company {{ $json.data.company }}. Write 2 high-converting, personalized cold outreach email opening sentences."
+      },
+      "id": "305",
+      "name": "GPT-4o Research & Personalizer",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetName": "Verified Leads"
+      },
+      "id": "306",
+      "name": "Export to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "#lead-gen-reports",
+        "text": ":white_check_mark: *Lead Generation Batch Complete*: Processed verified contacts. Exported to master sheet."
+      },
+      "id": "307",
+      "name": "Slack Execution Summary",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Apollo.io Prospect Finder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apollo.io Prospect Finder": {
+      "main": [
+        [
+          {
+            "node": "Hunter.io Email Verifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hunter.io Email Verifier": {
+      "main": [
+        [
+          {
+            "node": "Filter Deliverable Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Deliverable Emails": {
+      "main": [
+        [
+          {
+            "node": "GPT-4o Research & Personalizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-4o Research & Personalizer": {
+      "main": [
+        [
+          {
+            "node": "Export to Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack Execution Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
